@@ -26,7 +26,7 @@ class CodexUIModel:
         # копируем, чтобы __saved_config не менялся
         self.modules_display_status: dict[str, bool] = self.__saved_config["modules_display_status"].copy()
 
-        self.current_system: str | None = None
+        self.current_system_id: int | None = None
         self.data: list[_DataItem] = list()
 
 
@@ -60,12 +60,10 @@ class CodexUIModel:
         return self.modules_display_status[qualname]
 
 
-    def update_system(self, system: str | None):
-        if self.current_system != system and system is not None:
-            debug("Detected system change, clearing data.")
-            debug(f"{self.current_system} -> {system}")
+    def update_system(self, system_id: int | None):
+        if self.current_system_id != system_id and system_id is not None:
             self.clear()
-            self.current_system = system
+            self.current_system_id = system_id
 
 
     def draw_settings_frame(self, parent: tk.Misc) -> nb.Frame:

@@ -71,7 +71,7 @@ class CodexUIController(Module):
     # методы, специфичные для Module
 
     def on_journal_entry(self, entry: JournalEntry):  # noqa: E301
-        self.__model.update_system(entry.system)
+        self.__model.update_system(entry.systemAddress)
 
     def draw_settings(self, parent_widget: tk.Misc, cmdr: str | None, is_beta: bool) -> nb.Frame:
         return self.__model.draw_settings_frame(parent_widget)
