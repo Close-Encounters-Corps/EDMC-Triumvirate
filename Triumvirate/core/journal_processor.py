@@ -40,20 +40,20 @@ class _WarningFrame(tk.Frame):
         self.__icon_label.grid(row=0, column=0, pady=2, padx=5, sticky='W')
         self.__text_label.grid(row=0, column=1, pady=2, sticky='E')
 
-    @mainthread
     def show(self):
+        def __inner():
+            self.__text_label.configure(wraplength=max(self.winfo_toplevel().winfo_width(), 460))
+            self.grid(row=self.__row, column=0, sticky="NWSE")
         if self.__shown:
             return
         self.__shown = True
-        self.__text_label.configure(wraplength=max(self.winfo_toplevel().winfo_width(), 460))
-        self.grid(row=self.__row, column=0, sticky="NWSE")
+        self.after(0, __inner)
 
-    @mainthread
     def hide(self):
         if not self.__shown:
             return
         self.__shown = False
-        self.grid_remove()
+        self.after(0, self.grid_remove)
 
     def is_shown(self):
         return self.__shown
