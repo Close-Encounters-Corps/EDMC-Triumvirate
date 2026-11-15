@@ -1,12 +1,9 @@
-from Triumvirate.lib.module import Module
-
-
 # Изначально предполагалось, что эта штука будет в model.py,
 # но из-за проблемы рекурсивного импорта пришлось вынести её в отдельный файл.
 
 class _DataItem:
-    def __init__(self, module: Module, category: str, location: str, text: str):
-        self.m_qualname = module.__class__.__qualname__
+    def __init__(self, module_qualname: str, category: str, location: str, text: str):
+        self.m_qualname = module_qualname
         self.category = category
         self.location = location
         self.text = text

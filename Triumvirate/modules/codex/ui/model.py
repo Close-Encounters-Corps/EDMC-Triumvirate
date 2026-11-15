@@ -18,7 +18,7 @@ class CodexUIModel:
 
     def __init__(self, view_instance: CodexUIView):
         self.view = view_instance
-        self.registered_modules: list[Module] = list()
+        self.registered_modules: set[Module] = set()
 
         self.__saved_config = self._load_config()       # это меняется ТОЛЬКО в _save_config()
         self.ui_shown: bool = self.__saved_config["ui_shown"]
@@ -31,7 +31,7 @@ class CodexUIModel:
 
 
     def add_module(self, module: Module):
-        self.registered_modules.append(module)
+        self.registered_modules.add(module)
         qualname = module.__class__.__qualname__
         if qualname not in self.modules_display_status:
             self.modules_display_status[qualname] = True
@@ -42,13 +42,14 @@ class CodexUIModel:
     def add_data(self, module: Module, category: str | None, location: str | None, text: str):
         assert module in self.registered_modules, "Module must be registered first. Refer to CodexUI.register()"
 
-        debug(f"Got new data from {module!r}: category {category!r}, location {location!r}, text {text!r}.")
+        qualname = module.__class__.__qualname__
+        debug(f"Got new data from {qualname!r}: category {category!r}, location {location!r}, text {text!r}.")
         if category is None:
             category = self.DEFAULT_CATEGORY
             debug(f"Category was None, setting to default ({category}).")
         if location is None:
             location = ""
-        data_item = _DataItem(module, category, location, text)
+        data_item = _DataItem(qualname, category, location, text)
         self.data.append(data_item)
         if self.modules_display_status[data_item.m_qualname] is True:
             self.view.display(data_item)
