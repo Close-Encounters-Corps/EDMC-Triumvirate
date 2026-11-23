@@ -5,9 +5,9 @@ from typing import TYPE_CHECKING
 from Triumvirate.core.context import PluginContext
 
 
-def _translate(x: str, lang: str | None = None) -> str:
+def _translate(key: str, lang: str | None = None) -> str:
     filename = sys._getframe(1).f_code.co_filename
-    return PluginContext._tr_template(x=x, filepath=filename, lang=lang)
+    return PluginContext.locale_manager.translate(key=key, filepath=filename, lang=lang)
 
 
 if TYPE_CHECKING:

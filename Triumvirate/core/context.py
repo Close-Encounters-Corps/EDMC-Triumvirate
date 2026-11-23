@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from enum import IntEnum, StrEnum
 from pathlib import Path
 from semantic_version import Version
-from typing import TYPE_CHECKING, Any, Protocol
+from typing import TYPE_CHECKING, Any
 
 # АХТУНГ: ничто из того, что здесь импортируется, не должно использовать начальные параметры контекста!
 # См. load.py -> Updater.__use_local_version
@@ -13,6 +13,7 @@ from Triumvirate.lib.module import get_active_modules
 
 
 if TYPE_CHECKING:
+    from load import LocaleManager
     from Triumvirate.core.journal_processor import JournalProcessor
     from Triumvirate.core.notifier import Notifier
     from Triumvirate.core.sound_player import SoundPlayer
@@ -26,16 +27,6 @@ if TYPE_CHECKING:
     from Triumvirate.modules.fc_tracker import FC_Tracker
     from Triumvirate.modules.patrol import PatrolModule
     from Triumvirate.modules.squadron import SquadronTracker
-
-
-class TranslateFunc(Protocol):
-    def __call__(self, x: str, filepath: str, lang: str | None = None) -> str:
-        """
-        :param x: Ключ перевода
-        :param filepath: Путь к файлу (__file__), в котором вызывается функция
-        :param optional lang: Позволяет явно указать, для какого языка будет взят перевод
-        """
-        ...
 
 
 class _ClassProperty[T]:
@@ -69,7 +60,7 @@ class PluginContext:
     edmc_version: Version
     paths: _PluginPaths
     logger: logging.Logger
-    _tr_template: TranslateFunc
+    locale_manager: 'LocaleManager'
 
     # объекты ядра
     journal_processor: 'JournalProcessor'

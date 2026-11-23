@@ -1,8 +1,8 @@
 import logging
 import queue
 import tkinter as tk
-from collections.abc import Callable
 from pathlib import Path
+from typing import TYPE_CHECKING
 from semantic_version import Version
 from tkinter import ttk
 
@@ -13,6 +13,10 @@ from Triumvirate.core.context import PluginContext, _PluginPaths
 from Triumvirate.lib import thread
 
 
+if TYPE_CHECKING:
+    from load import LocaleManager
+
+
 def initialize(
     edmc_version: Version,
     plugin_name: str,
@@ -20,8 +24,8 @@ def initialize(
     plugin_root_dir: Path,
     ui_parent: tk.Frame,
     logger: logging.Logger,
+    locale_manager: 'LocaleManager',
     event_queue: queue.Queue,
-    translation_fn: Callable,
 ) -> tk.Frame:
     # 1) Заполнение начальных параметров
     PluginContext.plugin_name = plugin_name
@@ -29,7 +33,7 @@ def initialize(
     PluginContext.user_agent = f"{plugin_name}.{plugin_version}"
     PluginContext.edmc_version = edmc_version
     PluginContext.logger = logger
-    PluginContext._tr_template = translation_fn
+    PluginContext.locale_manager = locale_manager
     PluginContext.paths = _PluginPaths(
         _loader_dir=plugin_root_dir,
         plugin_dir=plugin_root_dir / plugin_name,
@@ -113,7 +117,7 @@ def plugin_prefs(parent: tk.Misc, cmdr: str | None, is_beta: bool) -> nb.Frame:
             ttk.Separator(frame, orient="horizontal").grid(row=next(rg), column=0, pady=5, sticky="EW")
 
     nb.Label(
-        frame, text=PluginContext._tr_template("<SETTINGS_SUPPORT_MESSAGE>", filepath=__file__)
+        frame, text=PluginContext.locale_manager.translate("<SETTINGS_SUPPORT_MESSAGE>", filepath=__file__)
     ).grid(row=next(rg), column=0, sticky="NW")
     return frame
 

@@ -33,8 +33,7 @@ from ttkHyperlinkLabel import HyperlinkLabel  # pyright: ignore[reportMissingImp
 
 # Дефолтная конфигурация логгера. Требование EDMC
 # https://github.com/EDCD/EDMarketConnector/blob/main/PLUGINS.md#logging
-plugin_name = os.path.basename(os.path.dirname(__file__))
-logger = logging.getLogger(f'{appname}.{plugin_name}')
+logger = logging.getLogger(f'{appname}.{os.path.basename(os.path.dirname(__file__))}')
 if not logger.hasHandlers():
     level = logging.INFO  # So logger.info(...) is equivalent to print()
     logger.setLevel(level)
@@ -90,42 +89,78 @@ context = BasicContext()
 
 # Механизм перевода
 # Из-за ограничений механизма локализации EDMC будем использовать свой
-class _Translation:
+class LocaleManager:
     fallback_language = "en"
-    system_language: str
-    selected_language: str
-    available_languages: list[str] = []
-    _strings: dict[str, dict[str, dict[str, str]]] = {}     # {"lang": {"file": {"key": "value"}}}
 
-    @classmethod
-    def read_system_language(cls):
-        sys_lang: str = Locale.preferred_languages()[0]
-        if sys_lang.startswith("en-"):
-            cls.system_language = "en"
-            logger.debug("System language: en.")
-        elif sys_lang.startswith("ru-"):
-            cls.system_language = "ru"
-            logger.debug("System language: ru.")
-        else:
-            logger.debug(f"Unsupported system language ({sys_lang}).")
-            cls.system_language = sys_lang
+    def setup(self):
+        self.available_languages: list[str] = []
+        self._strings: dict[str, dict[str, dict[str, str]]] = {}  # {"lang": {"file": {"key": "value"}}}
+        self.load_translations()
+        self.system_language: str | None = None
+        self.edmc_language: str | None = None
+        self.active_language: str = self.fallback_language
+        self.update_state()
 
-    @classmethod
-    def read_translations(cls):
+    def update_state(self):
+        self.system_language = self._detect_system_language()
+        self.edmc_language = self._detect_edmc_language()
+        self.active_language = self._update_active_language()
+
+    def load_translations(self):
         translations_dir = context.plugin_dir / "translations"
         if not translations_dir.exists():
             logger.error("Couldn't find the directory with the translation files.")
             return
+        self._strings.clear()
         lang_files = [
             f.name.removesuffix(".json")
             for f in translations_dir.iterdir()
             if f.is_file() and f.name.endswith(".json")
         ]
-        cls.available_languages = [lang for lang in lang_files if cls._load_language(translations_dir, lang)]
-        logger.info(f"Loaded {len(cls.available_languages)} languages: {cls.available_languages}")
+        self.available_languages = [lang for lang in lang_files if self._load_language(translations_dir, lang)]
+        logger.debug(f"Loaded {len(self.available_languages)} languages: {self.available_languages}")
 
-    @classmethod
-    def _load_language(cls, translations_dir: Path, lang: str) -> bool:
+    def translate(self, key: str, filepath: str, lang: str | None = None):
+        if lang is None:
+            lang = self.active_language
+        elif lang not in self.available_languages:
+            logger.warning(f"Requested language '{lang}' isn't supported, falling back to active language '{self.active_language}'")
+            lang = self.active_language
+        relative_path = str(Path(filepath).relative_to(context.plugin_dir).as_posix())
+        translation = self._strings.get(lang, {}).get(relative_path, {}).get(key)
+        if not translation:
+            logger.error(f"Missing translation: language '{lang}', file '{relative_path}', key '{key}'.")
+            return key
+        return translation
+
+    def _detect_system_language(self) -> str | None:
+        syslang: str = Locale.preferred_languages()[0]
+        prefix = syslang.split('-')[0].split('_')[0].lower()
+        if prefix in self.available_languages:
+            logger.debug(f"Detected supported system language: '{prefix}' ('{syslang}')")
+            return prefix
+        logger.debug(f"Unsupported system language: '{syslang}'")
+        return None
+
+    def _detect_edmc_language(self) -> str | None:
+        edmclang = edmc_config.get_str("language", default=None)
+        if edmclang in self.available_languages:
+            logger.debug(f"Detected supported active EDMC language: '{edmclang}'")
+            return edmclang
+        logger.debug(f"Unsupported active EDMC language: '{edmclang}'")
+        return None
+
+    def _update_active_language(self) -> str:
+        if self.edmc_language:
+            logger.debug(f"Active language set to EDMC setting '{self.edmc_language}'")
+            return self.edmc_language
+        if self.system_language:
+            logger.debug(f"EDMC language is unsupported, active language set to system setting '{self.system_language}'")
+            return self.system_language
+        logger.debug(f"EDMC and system languages are unsupported, active language set to default fallback '{self.fallback_language}'")
+        return self.fallback_language
+
+    def _load_language(self, translations_dir: Path, lang: str) -> bool:
         try:
             with open(translations_dir / f"{lang}.json", 'r', encoding="utf-8") as f:
                 data = json.load(f)
@@ -136,32 +171,12 @@ class _Translation:
             logger.error(f"Error while reading language file '{lang}.json'. Exception info:", exc_info=e)
             return False
         else:
-            cls._strings[lang] = data
+            self._strings[lang] = data
             return True
 
-    @classmethod
-    def update_active_language(cls, new_lang: str | None):
-        if not new_lang:
-            new_lang = cls.system_language
-        if new_lang not in cls.available_languages:
-            new_lang = cls.fallback_language
-        cls.selected_language = new_lang
-        logger.info(f"Selected language set to {cls.selected_language}.")
 
-    @classmethod
-    def translate(cls, x: str, filepath: str, lang: str | None = None):
-        if lang not in cls.available_languages:
-            lang = cls.selected_language
-
-        relative_path = str(Path(filepath).relative_to(context.plugin_dir).as_posix())
-        translation = cls._strings.get(lang, {}).get(relative_path, {}).get(x)
-        if not translation:
-            logger.error(f"Missing translation: language '{lang}', file '{relative_path}', key \"{x}\".")
-            return x
-        return translation.replace(r"\\", "\\").replace(r"\n", "\n")
-
-
-_translate = functools.partial(_Translation.translate, filepath=__file__)
+locale_manager = LocaleManager()
+_translate = functools.partial(locale_manager.translate, filepath=__file__)
 
 
 # Механизм обновления плагина
@@ -376,9 +391,9 @@ class Updater:
 
         # определяем, что нам делать дальше: грузиться или просить перезапустить EDMC
         if not loadpy_was_edited:
+            logger.info("No modifications of load.py detected after update, updating localizations and loading the new version.")
             # после обновления могли измениться строки перевода и доступные языки
-            _Translation.read_translations()
-            _Translation.update_active_language(edmc_config.get_str("language"))
+            locale_manager.update_state()
             context.status_label.clear()
             self.__use_local_version()
         else:
@@ -413,8 +428,8 @@ class Updater:
                 plugin_root_dir=context.plugin_dir,
                 ui_parent=context.plugin_frame,
                 logger=logger,
+                locale_manager=locale_manager,
                 event_queue=context.event_queue,
-                translation_fn=_Translation.translate,
             )
             theme.register(context.version_frame)
             theme.register(context.plugin_ui)
@@ -571,9 +586,7 @@ def plugin_start3(plugin_dir: str) -> str:
     if context.edmc_version < Version("5.11.0"):
         raise EnvironmentError("This plugin requires EDMC version 5.11.0 or later.")
     context.plugin_dir = Path(plugin_dir)
-    _Translation.read_system_language()
-    _Translation.read_translations()
-    _Translation.update_active_language(edmc_config.get_str("language"))
+    locale_manager.setup()
     return context.plugin_name
 
 
@@ -634,7 +647,7 @@ def prefs_changed(cmdr: str | None, is_beta: bool):
     """
     if context._shutdown:   # никогда не должно произойти, но предосторожность не помешает
         return
-    _Translation.update_active_language(edmc_config.get_str("language"))
+    locale_manager.update_state()
     new_reltype = context.settings_frame.get_selected_reltype()  # pyright: ignore[reportOptionalMemberAccess]
     context.settings_frame = None
     if new_reltype == ReleaseType._DEVELOPMENT:
