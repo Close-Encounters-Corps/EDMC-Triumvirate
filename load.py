@@ -95,6 +95,7 @@ class LocaleManager:
     def setup(self):
         self.available_languages: list[str] = []
         self._strings: dict[str, dict[str, dict[str, str]]] = {}  # {"lang": {"file": {"key": "value"}}}
+        self._stringvar_registry: dict[int, tuple[str, str, str | None, tk.StringVar]] = {}
         self.load_translations()
         self.system_language: str | None = None
         self.edmc_language: str | None = None
@@ -105,6 +106,8 @@ class LocaleManager:
         self.system_language = self._detect_system_language()
         self.edmc_language = self._detect_edmc_language()
         self.active_language = self._update_active_language()
+        for key, fp, locked_lang, var in self._stringvar_registry.values():
+            var.set(self.translate(key=key, filepath=fp, lang=locked_lang))
 
     def load_translations(self):
         translations_dir = context.plugin_dir / "translations"
@@ -132,6 +135,13 @@ class LocaleManager:
             logger.error(f"Missing translation: language '{lang}', file '{relative_path}', key '{key}'.")
             return key
         return translation
+
+    def register_stringvar(self, master: tk.Misc, key: str, filepath: str, locked_lang: str | None = None):
+        var = tk.StringVar(master=master, value=self.translate(key=key, filepath=filepath, lang=locked_lang))
+        var_id = id(var)
+        master.bind('<Destroy>', lambda event, m=master, vid=var_id: self._destroy_callback(event, m, vid), add='+')
+        self._stringvar_registry[var_id] = (key, filepath, locked_lang, var)
+        return var
 
     def _detect_system_language(self) -> str | None:
         syslang: str = Locale.preferred_languages()[0]
@@ -173,6 +183,10 @@ class LocaleManager:
         else:
             self._strings[lang] = data
             return True
+
+    def _destroy_callback(self, event: tk.Event, var_master: tk.Misc, var_id: int):
+        if event.widget == var_master:
+            self._stringvar_registry.pop(var_id, None)
 
 
 locale_manager = LocaleManager()
