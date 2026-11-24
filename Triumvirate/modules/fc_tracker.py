@@ -360,12 +360,12 @@ class FC_Tracker(Module):
             return
         event = entry.data["event"]
         match event:
-            case "CarrierBuy":                  self.carrier_bought(entry)
-            case "CarrierStats":                self.carrier_stats(entry)
-            case "CarrierDecommission":         self.carrier_planned_decommission(entry)
-            case "CarrierCancelDecommission":   self.carrier_cancel_decommission(entry)
-            case "CarrierDockingPermission":    self.carrier_docking_access_changed(entry)
-            case "CarrierNameChanged":          self.carrier_name_changed(entry)
+            case "CarrierBuy": self.carrier_bought(entry)
+            case "CarrierStats": self.carrier_stats(entry)
+            case "CarrierDecommission": self.carrier_planned_decommission(entry)
+            case "CarrierCancelDecommission": self.carrier_cancel_decommission(entry)
+            case "CarrierDockingPermission": self.carrier_docking_access_changed(entry)
+            case "CarrierNameChange": self.carrier_name_change(entry)
             case _:
                 if (
                     entry.cmdr is not None
@@ -495,8 +495,7 @@ class FC_Tracker(Module):
         self.save_fc_data()
 
 
-    def carrier_name_changed(self, journal_entry: JournalEntry):
-        # проверяем на unexpected-ность
+    def carrier_name_change(self, journal_entry: JournalEntry):
         unexpected_status = self.fc_data.status in (FCStatus.UNKNOWN, FCStatus.NOT_BOUGHT, FCStatus.DECOMMISSIONED)
         callsign_mismatch = (
             self.fc_data.callsign is not None
@@ -510,7 +509,7 @@ class FC_Tracker(Module):
             self.ui_frame.show_unexpected_event_screen()
             return
 
-        self.fc_data.name = journal_entry.data["CarrierNameChanged"]
+        self.fc_data.name = journal_entry.data["Name"]
         self.save_fc_data()
 
 
@@ -557,7 +556,7 @@ class FC_Tracker(Module):
 
 
     def send_fc_data(self):
-        BasicThread(target=self.__submit_form_in_thread, name="FC_Tracker._submit_form").start()
+        BasicThread(target=self.__submit_form_in_thread, name="FC_Tracker.__submit_form_in_thread").start()
 
     def __submit_form_in_thread(self):
         self.__check_fleetcarrier_space_account()
