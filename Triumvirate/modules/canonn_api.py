@@ -197,7 +197,7 @@ class CanonnRealtimeAPI(Module):
             self.hdtracker.check_last_encounter(entry)
 
         if GameState.system_address != self.current_sysid:
-            self._dump_batch()
+            self._dump_batch(reason="system change")
             self.current_sysid = GameState.system_address
         if self.current_sysid is None:
             return
@@ -222,7 +222,7 @@ class CanonnRealtimeAPI(Module):
 
     def on_close(self):
         if len(self.signals_batch) > 0:
-            self._dump_batch()
+            self._dump_batch(reason="plugin exit")
 
 
     def check_batch_status(self, journal_entry: JournalEntry):
@@ -241,13 +241,14 @@ class CanonnRealtimeAPI(Module):
         first_timestamp = datetime.fromisoformat(self.signals_batch[0].data["timestamp"])
         last_timestamp = datetime.fromisoformat(entry["timestamp"])
         timestamp_diff = last_timestamp - first_timestamp
-        if (
-            len(self.signals_batch) == self.batch_max_len                   # 1
-            or event in ("Shutdown", "Died", "SelfDestruct", "Resurrect")   # 3
-            or event == "Music" and entry["MusicTrack"] == "MainMenu"       # 3
-            or timestamp_diff > timedelta(minutes=1)                        # 5
-        ):
-            self._dump_batch()
+        if len(self.signals_batch) == self.batch_max_len:  # 1
+            self._dump_batch(reason="max batch length")
+        elif event in ("Shutdown", "Died", "SelfDestruct", "Resurrect"):  # 3
+            self._dump_batch(reason="left session")
+        elif event == "Music" and entry["MusicTrack"] == "MainMenu":  # 3
+            self._dump_batch(reason="left session")
+        elif timestamp_diff > timedelta(minutes=1):  # 5
+            self._dump_batch(reason="timestamp delta")
 
 
     def check_whitelisted_events(self, journal_entry: JournalEntry):
@@ -271,10 +272,10 @@ class CanonnRealtimeAPI(Module):
         CanonnReporter(url, params).start()
 
 
-    def _dump_batch(self):
+    def _dump_batch(self, reason: str):
         if len(self.signals_batch) == 0:
             return
-        debug(f"Dumping the batch, len={len(self.signals_batch)}.")
+        debug(f"Dumping the batch, len={len(self.signals_batch)}, reason: {reason}.")
         url = f"{canonn_cloud_url_us_central}/postEvent"
         gamestate = self._get_gamestate(self.signals_batch[0])
         if gamestate is None:
