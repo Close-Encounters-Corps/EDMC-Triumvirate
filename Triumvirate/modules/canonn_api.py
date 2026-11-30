@@ -212,7 +212,7 @@ class CanonnRealtimeAPI(Module):
             if is_station and not is_cec_fc:
                 self.signals_batch.append(entry)
         # same with body signals
-        elif event == "FSSBodySignals":
+        elif event in ("FSSBodySignals", "SAASignalsFound"):
             self.signals_batch.append(entry)
         else:
             self.check_whitelisted_events(entry)
