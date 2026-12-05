@@ -1,4 +1,5 @@
 import functools
+import time
 import tkinter as tk
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -53,72 +54,102 @@ class Conflict:
 
 
 class DisplayTimer:
+    """
+    Таймер/секундомер без накопления дрейфа, обновляющий `tk.StringVar`.
+    Не потокобезопасен! Все методы должны вызываться только из главного потока. Дружно передаём привет tkinter.
+
+    :param master: Виджет, к которому будет обращаться таймер для вызова `.after()`.
+    :param stringvar: `tk.StringVar`, значение которой будет обновлять таймер.
+    :param initial_value: Начальное значение таймера (в секундах).
+    :param decreasing: Определяет поведение таймера/секундомера; по умолчанию `True`, т.е. класс действует как первый.
+        При `decreasing==False` значение счётчика будет увеличиваться бесконечно до вызова `stop`, а `callback` никогда не будет
+        вызван, даже если задан. При `decreasing==True` `initial_value` обязан быть больше 0.
+    :param pattern: Строка, которая будет передана в `stringvar`. Обязана иметь плейсхолдер `{var}` для подстановки значения таймера.
+    :param format_to_mmss: Определяет, будет ли значение таймера форматировано в минуты и секунды (`01:15`) (по-умолчанию)
+        или же отображаться как чистое число секунд (`75`).
+    :param callback: Функция, которая будет вызвана при достижении таймера нуля (при `decreasing==True`).
+
+    :raises ValueError: Если вы попытаетесь создать нисходящий таймер (`decreasing==True`) с начальным значением меньше или равным нулю
+        (`initial_value<=0`).
+    :raises ValueError: Если `pattern` не будет содержать плейсхолдера `{val}`.
+    """
+
     def __init__(
         self,
-        initial_value: int,
+        master: tk.Misc,
         stringvar: tk.StringVar,
-        pattern: str,
-        format: bool = True,
-        increasing: bool = False,
+        initial_value: int,
+        decreasing: bool = True,
+        pattern: str = r"{val}",
+        format_to_mmss: bool = True,
         callback: Callable | None = None,
-        *args, **kwargs
     ):
-        """
-        `pattern` должен иметь плейсхолдер `{val}` - в него будет подставляться значение таймера.
+        if decreasing and initial_value <= 0:
+            raise ValueError("initial value must be > 0 for a decreasing timer")
+        if r"{val}" not in pattern:
+            raise ValueError(r"pattern must contain '{val}' placeholder")
+        self._master = master
+        self._var = stringvar
+        self._initial_value_ms = initial_value * 1000
+        self._decreasing = decreasing
+        self._pattern = pattern
+        self._format = format_to_mmss
+        self._callback = callback
+        self._started = False
+        self._finished = False
+        # инициализируется после запуска
+        self._started_at_ms: int | None = None
 
-        `format` определяет, будет ли значение таймера форматировано в MM:SS.
-
-        `callback` вызывается при достижении таймером нуля, если `increasing == False`.
-
-        `args` и `kwargs` передаются в callback. При отсутствии оного игнорируются.
-        """
-        # Обновлять stringvar надо в главном потоке, потому что любимый наш tkinter.
-        # Нужен .after. Чтобы не наследствовать таймер от виджета, ибо зачем,
-        # воспользуемся костылём с tk._default_root.
-        self.__root: tk.Tk = tk._default_root  # pyright: ignore[reportAttributeAccessIssue]
-
-        self.callback = callback
-        self.callback_args = args
-        self.callback_kwargs = kwargs
-
-        self.step = 1 if increasing else -1
-        self.var = stringvar
-        self.pattern = pattern
-        self.format = format
-        self.value = initial_value
-
-        self._running = False
-        self._stop = False
-
-    def __tick(self):
-        if self._stop:
-            return
-        if self.step == -1 and self.value == 0:  # защита от increasing=True, initial_value=0
-            if self.callback:
-                self.callback(*self.callback_args, **self.callback_kwargs)
-            return
-        self.value += self.step
-        value = f"{int(self.value / 60)}:{self.value % 60:02}" if self.format else str(self.value)
-        self.var.set(self.pattern.format(val=value))
-        self.__root.after(1000, self.__tick)
-
-    @mainthread
     def start(self):
         """
         Запускает таймер.
         """
-        if not self._running:
-            self._running = True
-            value = f"{int(self.value / 60)}:{self.value % 60:02}" if self.format else str(self.value)
-            self.var.set(self.pattern.format(val=value))
-            self.__root.after(1000, self.__tick)
+        if not self._started:
+            self._started = True
+            self._started_at_ms = self._monotonic_ms()
+            self._master.after(0, self._tick)
 
-    @mainthread
     def stop(self):
         """
         Досрочно прерывает выполнение таймера. callback не вызывается.
         """
-        self._stop = True
+        self._finished = True
+
+    @staticmethod
+    def _monotonic_ms():
+        return time.monotonic_ns() // 1_000_000
+
+    def _tick(self):
+        if self._finished:
+            return
+
+        elapsed_ms = self._monotonic_ms() - self._started_at_ms  # pyright: ignore[reportOperatorIssue]
+        if self._decreasing:
+            value = max(0, round((self._initial_value_ms - elapsed_ms) / 1000))
+        else:
+            value = round((self._initial_value_ms + elapsed_ms) / 1000)
+
+        if self._format:
+            minutes, seconds = divmod(value, 60)
+            value = f"{minutes:02d}:{seconds:02d}"
+        else:
+            value = str(value)
+        self._var.set(self._pattern.format(val=value))
+
+        if self._decreasing and elapsed_ms >= self._initial_value_ms:
+            self._finished = True
+            if self._callback:
+                self._callback()
+            return
+
+        next_tick = 1000 - elapsed_ms % 1000
+        if next_tick <= 100:
+            next_tick += 1000
+        if self._decreasing:
+            remaining_ms = self._initial_value_ms - elapsed_ms
+            self._master.after(min(next_tick, remaining_ms), self._tick)
+        else:
+            self._master.after(next_tick, self._tick)
 
 
 class ConflictInfoFrame(tk.Frame):
@@ -204,7 +235,14 @@ class ConflictInfoFrame(tk.Frame):
         self.__clear()
         self.__status_var.set(_translate("IN CONFLICT"))
         self.__map(self.status_label)
-        self.__time_label_timer = DisplayTimer(0, self.__time_label_text_var, "{val}", increasing=True)
+        self.__time_label_timer = DisplayTimer(
+            master=self,
+            stringvar=self.__time_label_text_var,
+            initial_value=0,
+            decreasing=False,
+            pattern="{val}",
+            format_to_mmss=True,
+        )
         self.__map(self.time_label)
         if conflict.conflict_type == "Space":
             self.__location_var.set(conflict.system)
@@ -273,10 +311,12 @@ class ConflictInfoFrame(tk.Frame):
                 self.__map(self.enemy_winner_label)
 
         self.__close_button_timer = DisplayTimer(
-            initial_value=59,
+            master=self,
             stringvar=self.__close_button_text_var,
+            initial_value=59,
+            decreasing=True,
             pattern=_translate("Close ({val})"),
-            format=False,
+            format_to_mmss=False,
             callback=self.__close_button_callback
         )
         self.__close_button_timer.start()
@@ -324,7 +364,7 @@ class ConflictInfoFrame(tk.Frame):
             case self.choose_winner_button_left: obj.grid(row=10, column=0)
             case self.choose_winner_button_right: obj.grid(row=10, column=1)
             case self.close_button: obj.grid(row=11, column=0, columnspan=2)
-            case _: PluginContext.logger.warning(f"Tried to map unknown object: {obj}")
+            case _: PluginContext.logger.error(f"Tried to map unknown object: {obj}")
 
 
     def __close_button_callback(self):
@@ -351,7 +391,7 @@ class ConflictInfoFrame(tk.Frame):
 class CZTracker(Module, BGSSubmodule):
     @property
     def localized_name(self) -> str:
-        return _translate("Combat zones tracker")
+        return _translate("Combat zone tracker")
 
     def __init__(self, ui_row: int):
         self.__gui = ConflictInfoFrame(self.core.ui_frame, ui_row)
