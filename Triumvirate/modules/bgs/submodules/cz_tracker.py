@@ -4,6 +4,7 @@ import tkinter as tk
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime
+from enum import auto, Enum
 from tkinter import ttk
 from typing import Any, Literal
 
@@ -11,6 +12,7 @@ from Triumvirate.core.context import GameState, PluginContext
 from Triumvirate.core.shortcuts import _translate
 from Triumvirate.lib.journal import JournalEntry
 from Triumvirate.lib.module import Module
+from Triumvirate.lib.ui_utils import AutohidingFrame
 from Triumvirate.modules.bgs.submodules.base import BGSSubmodule
 from Triumvirate.modules.legacy import URL_GOOGLE
 
@@ -152,240 +154,271 @@ class DisplayTimer:
             self._master.after(next_tick, self._tick)
 
 
+class _UIState(Enum):
+    HIDDEN = auto()
+    ACTIVE = auto()
+    CHOOSING_WINNER = auto()
+    ENDED = auto()
+
+
 class ConflictInfoFrame(tk.Frame):
-    def __init__(self, parent: tk.Widget, row: int):
+    # Каюсь: эта хрень была сделана нейронкой, точнее, переписана с моего старого кода.
+    # Сил бодаться с tkinter у меня к тому моменту уже не осталось, поэтому так.
+
+    def __init__(
+        self,
+        parent: tk.Widget,
+        row: int,
+        ally_callback: Callable[[Conflict], Any],
+        enemy_callback: Callable[[Conflict], Any],
+    ):
         super().__init__(parent)
+        self.grid_columnconfigure(0, weight=1)
         self.row = row
-        self._enabled = True
-        self._in_conflict = False
+        self._ally_chosen_callback = ally_callback
+        self._enemy_chosen_callback = enemy_callback
 
-        # прогресс закрытия конфликта
-        self.__status_var = tk.StringVar()
-        self.status_label = tk.Label(self, textvariable=self.__status_var)
+        self._state = _UIState.HIDDEN
+        self._conflict: Conflict | None = None
+        self._winner_choice_pending = False
 
-        # секундомер
-        self.__time_label_text_var = tk.StringVar()
-        self.__time_label_timer: DisplayTimer | None = None
-        self.time_label = tk.Label(self, textvariable=self.__time_label_text_var)
+        self._elapsed_timer: DisplayTimer | None = None
+        self._close_timer: DisplayTimer | None = None
 
-        # локация - система или тело (для пеших)
-        self.__location_var = tk.StringVar()
-        self.location_label = tk.Label(self, textvariable=self.__location_var)
+        # шапка: статус и таймер
+        self._status_label = tk.Label(self)
+        self._time_var = tk.StringVar()
+        self._time_label = tk.Label(self, textvariable=self._time_var)
+        self._status_label.grid(row=0, column=0, sticky="NWSE")
+        self._time_label.grid(row=1, column=0, sticky="NWSE")
 
-        # напряжённость
-        self.__intensity_var = tk.StringVar()
-        self.intensity_label = tk.Label(self, textvariable=self.__intensity_var)
+        # верхняя таблица с информацией
+        self.info_frame = tk.Frame(self)
+        self.info_frame.grid_columnconfigure(0, weight=1)
+        self.info_frame.grid_columnconfigure(1, weight=1)
+        self.info_frame.grid(row=2, column=0, sticky="NWSE")
 
-        # поселение (для пеших)
-        self.__settlement_var = tk.StringVar()
-        self.settlement_label = tk.Label(self, textvariable=self.__settlement_var)
+        self._location_label = tk.Label(self.info_frame)
+        self._intensity_label = tk.Label(self.info_frame)
+        self._location_label.grid(row=0, column=0, sticky="W", padx=(0, 10))
+        self._intensity_label.grid(row=0, column=1, sticky="E", padx=(10, 0))
 
-        # счётчик ранений (для пеших)
-        self.__deaths_counter_var = tk.StringVar()
-        self.deaths_counter_label = tk.Label(self, textvariable=self.__deaths_counter_var)
+        # эти показываются только для пеших конфликтов
+        self._settlement_label = tk.Label(self.info_frame)
+        self._deaths_label = tk.Label(self.info_frame)
 
-        # плашка "победитель" над союзной фракцией
-        self.ally_winner_label = tk.Label(self, text=_translate("Winner"))
+        self._kills_label = tk.Label(self.info_frame)
+        self._bonds_label = tk.Label(self.info_frame)
+        self._kills_label.grid(row=2, column=0, sticky="W", padx=(0, 10))
+        self._bonds_label.grid(row=2, column=1, sticky="E", padx=(10, 0))
 
-        # плашка "победитель" над вражеской фракцией
-        self.enemy_winner_label = tk.Label(self, text=_translate("Winner"))
+        # фрейм с предупреждениями
+        self.hints_frame = AutohidingFrame(self, grid_options={"row": 3, "column": 0, "sticky": "NWSE"})
+        self.hints_frame.grid_columnconfigure(0, weight=1)
+        self._factions_unknown_label = tk.Label(self.hints_frame, text=_translate("<FACTIONS_UNKNOWN_LABEL_TEXT>"))
+        self._intensity_unknown_label = tk.Label(self.hints_frame, text=_translate("<INTENSITY_UNKNOWN_LABEL_TEXT>"))
+        self._winner_unknown_label = tk.Label(self.hints_frame, text=_translate("<WINNER_UNKNOWN_LABEL_TEXT>"))
 
-        # союзная фракция
-        self.__ally_faction_var = tk.StringVar()
-        self.ally_faction_label = tk.Label(self, textvariable=self.__ally_faction_var)
+        # фрейм фракций
+        self.factions_frame = tk.Frame(self)
+        self.factions_frame.grid_columnconfigure(0, weight=1, uniform="trmv_cztr_factions")
+        self.factions_frame.grid_columnconfigure(1, weight=1, uniform="trmv_cztr_factions")
 
-        # счётчик бондов
-        self.__bonds_counter_var = tk.StringVar()
-        self.bonds_counter_label = tk.Label(self, textvariable=self.__bonds_counter_var)
+        self._ally_frame = tk.Frame(self.factions_frame, relief=tk.GROOVE, bd=2, padx=8, pady=4)
+        self._ally_frame.grid_columnconfigure(0, weight=1)
+        self._ally_frame.grid_rowconfigure(1, weight=1)
+        self._ally_frame.grid(row=0, column=0, sticky="NWSE")
 
-        # вражеская фракция
-        self.__enemy_faction_var = tk.StringVar()
-        self.enemy_faction_label = tk.Label(self, textvariable=self.__enemy_faction_var)
+        self._enemy_frame = tk.Frame(self.factions_frame, relief=tk.GROOVE, bd=2, padx=8, pady=4)
+        self._enemy_frame.grid_columnconfigure(0, weight=1)
+        self._enemy_frame.grid_rowconfigure(1, weight=1)
+        self._enemy_frame.grid(row=0, column=1, sticky="NWSE")
 
-        # счётчик убийств
-        self.__kills_counter_var = tk.StringVar()
-        self.kills_counter_label = tk.Label(self, textvariable=self.__kills_counter_var)
+        self._ally_winner_label = tk.Label(self._ally_frame, text=_translate("WINNER"), fg="green")
+        self._ally_faction_label = tk.Label(self._ally_frame, fg="green")
+        self._ally_choose_btn = ttk.Button(
+            self._ally_frame, text=_translate("Choose"), command=lambda: self._on_choose_winner(is_ally=True)
+        )
+        self._ally_faction_label.grid(row=1, column=0, sticky="NWSE")
 
-        # неопределённость победителя: выбор левой (союзной) фракции
-        self.choose_winner_button_left = ttk.Button(self, text=_translate("Choose"))
+        self._enemy_winner_label = tk.Label(self._enemy_frame, text=_translate("WINNER"), fg="red")
+        self._enemy_faction_label = tk.Label(self._enemy_frame, fg="red")
+        self._enemy_choose_btn = ttk.Button(
+            self._enemy_frame, text=_translate("Choose"), command=lambda: self._on_choose_winner(is_ally=False)
+        )
+        self._enemy_faction_label.grid(row=1, column=0, sticky="NWSE")
 
-        # неопределённость победителя: выбор правой (вражеской) фракции
-        self.choose_winner_button_right = ttk.Button(self, text=_translate("Choose"))
-
-        # закрытие окна после завершения кз
-        self.__close_button_text_var = tk.StringVar()
-        self.__close_button_timer: DisplayTimer | None = None
-        self.close_button = ttk.Button(self, textvariable=self.__close_button_text_var, command=self.__close_button_callback)
-
-        # заглушка неизвестных фракций-участников
-        self.factions_unknown_label = tk.Label(self, text=_translate("<FACTIONS_UNKNOWN_LABEL_TEXT>"))
-
-        # заглушка неизвестной интенсивности (для пеших)
-        self.intensity_unknown_label = tk.Label(self, text=_translate("<INTENSITY_UNKNOWN_LABEL_TEXT>"))
-
-        # плашка о неизвестном победителе (из-за опена)
-        self.winner_unknown_label = tk.Label(self, text=_translate("<WINNER_UNKNOWN_LABEL_TEXT>"))
+        # кнопка скрытия фрейма после завершения конфликта
+        self._close_btn_var = tk.StringVar()
+        self.close_button = ttk.Button(self, textvariable=self._close_btn_var, command=self._on_close_clicked)
 
 
     @mainthread
-    def conflict_started(self, conflict: Conflict):
-        if self.__close_button_timer:
-            self.__close_button_timer.stop()
-            self.__close_button_timer = None
-        self.__clear()
-        self.__status_var.set(_translate("IN CONFLICT"))
-        self.__map(self.status_label)
-        self.__time_label_timer = DisplayTimer(
+    def set_state_conflict_started(self, conflict: Conflict):
+        self._stop_timers()
+        self._state = _UIState.ACTIVE
+        self._conflict = conflict
+        self._winner_choice_pending = False
+
+        self._time_var.set("00:00")
+        self._elapsed_timer = DisplayTimer(
             master=self,
-            stringvar=self.__time_label_text_var,
+            stringvar=self._time_var,
             initial_value=0,
             decreasing=False,
             pattern="{val}",
             format_to_mmss=True,
         )
-        self.__map(self.time_label)
-        if conflict.conflict_type == "Space":
-            self.__location_var.set(conflict.system)
-            self.__map(self.location_label)
-            self.__intensity_var.set(INTENSITY_TRANSLATIONS[conflict.intensity or "_unknown"])
-            self.__map(self.intensity_label)
-            self.__map(self.factions_unknown_label)
-        else:
-            self.__location_var.set(conflict.on_foot_body)  # pyright: ignore[reportArgumentType]
-            self.__map(self.location_label)
-            self.__intensity_var.set(INTENSITY_TRANSLATIONS["_unknown"])
-            self.__map(self.intensity_label)
-            self.__settlement_var.set(conflict.on_foot_settlement)  # pyright: ignore[reportArgumentType]
-            self.__map(self.settlement_label)
-            self.__deaths_counter_var.set(_translate("{n} deaths").format(n=0))
-            self.__map(self.deaths_counter_label)
-            self.__map(self.factions_unknown_label)
-            self.__map(self.intensity_unknown_label)
-        self._in_conflict = True
-        if self._enabled:
-            self.__show()
-        self.__time_label_timer.start()
-
+        self._elapsed_timer.start()
+        self._render()
 
     @mainthread
-    def conflict_updated(self, conflict: Conflict):
-        if not self._in_conflict:
+    def update_conflict_data(self, conflict: Conflict):
+        if self._state not in (_UIState.ACTIVE, _UIState.CHOOSING_WINNER):
             return
-        if conflict.intensity:
-            self.intensity_unknown_label.grid_forget()
-            self.__intensity_var.set(INTENSITY_TRANSLATIONS[conflict.intensity])
-            self.__map(self.intensity_label)
-        if conflict.conflict_type == "OnFoot":
-            self.__deaths_counter_var.set(_translate("{n} deaths").format(n=conflict.on_foot_deaths))
-        if conflict.ally_faction and conflict.enemy_faction:
-            self.factions_unknown_label.grid_forget()
-            self.__ally_faction_var.set(conflict.ally_faction)
-            self.__map(self.ally_faction_label)
-            self.__enemy_faction_var.set(conflict.enemy_faction)
-            self.__map(self.enemy_faction_label)
-            self.__bonds_counter_var.set(_translate("{n}cr").format(n=f"{conflict.bonds:,}"))
-            self.__map(self.bonds_counter_label)
-            self.__kills_counter_var.set(_translate("{n} kills").format(n=conflict.kills))
-            self.__map(self.kills_counter_label)
-
+        self._conflict = conflict
+        self._render()
 
     @mainthread
-    def conflict_ended(self, conflict: Conflict):
-        if not self._in_conflict:
+    def set_state_winner_unknown(self, conflict: Conflict):
+        if self._state != _UIState.ACTIVE:
             return
+        self._stop_elapsed_timer()
+        self._state = _UIState.CHOOSING_WINNER
+        self._conflict = conflict
+        self._winner_choice_pending = False
+        self._render()
 
-        self.winner_unknown_label.grid_forget()
-        self.choose_winner_button_left.grid_forget()
-        self.choose_winner_button_right.grid_forget()
-        if self.__time_label_timer:
-            self.__time_label_timer.stop()
-            self.__time_label_timer = None
+    @mainthread
+    def set_state_conflict_ended(self, conflict: Conflict):
+        if self._state not in (_UIState.ACTIVE, _UIState.CHOOSING_WINNER):
+            return
+        self._stop_timers()
+        self._state = _UIState.ENDED
+        self._conflict = conflict
+        self._winner_choice_pending = False
 
-        if not conflict.winner_faction:
-            self.__status_var.set(_translate("Conflict left early"))
-        else:
-            self.__status_var.set(_translate("Conflict ended"))
-            if conflict.winner_faction == conflict.ally_faction:
-                self.__map(self.ally_winner_label)
-            elif conflict.winner_faction == conflict.enemy_faction:
-                self.__map(self.enemy_winner_label)
-
-        self.__close_button_timer = DisplayTimer(
+        self._close_timer = DisplayTimer(
             master=self,
-            stringvar=self.__close_button_text_var,
+            stringvar=self._close_btn_var,
             initial_value=59,
             decreasing=True,
             pattern=_translate("Close ({val})"),
             format_to_mmss=False,
-            callback=self.__close_button_callback
+            callback=self._on_close_clicked,
         )
-        self.__close_button_timer.start()
-        self.__map(self.close_button)
-        self._in_conflict = False
+        self._close_timer.start()
+        self._render()
 
 
-    @mainthread
-    def conflict_ended_winner_unknown(
-        self,
-        conflict: Conflict,
-        ally_callback: Callable[[Conflict], Any],
-        enemy_callback: Callable[[Conflict], Any]
-    ):
-        if not self._in_conflict:
+    def _on_close_clicked(self):
+        if self._state != _UIState.ENDED:
             return
-        if self.__time_label_timer:
-            self.__time_label_timer.stop()
-            self.__time_label_timer = None
-        self.__status_var.set(_translate("Conflict ended"))
-        self.__map(self.winner_unknown_label)
-        self.choose_winner_button_left.configure(command=lambda: ally_callback(conflict))
-        self.choose_winner_button_right.configure(command=lambda: enemy_callback(conflict))
-        self.__map(self.choose_winner_button_left)
-        self.__map(self.choose_winner_button_right)
+        self._stop_timers()
+        self._state = _UIState.HIDDEN
+        self._conflict = None
+        self._render()
 
+    def _on_choose_winner(self, is_ally: bool):
+        if self._state != _UIState.CHOOSING_WINNER or self._conflict is None or self._winner_choice_pending:
+            return
+        self._winner_choice_pending = True
+        self._render()
+        callback = self._ally_chosen_callback if is_ally else self._enemy_chosen_callback
+        callback(self._conflict)
 
-    def __map(self, obj: tk.Misc):
-        match obj:
-            case self.status_label: obj.grid(row=0, column=0, columnspan=2)
-            case self.time_label: obj.grid(row=1, column=0, columnspan=2)
-            case self.location_label: obj.grid(row=2, column=0)
-            case self.intensity_label: obj.grid(row=2, column=1)
-            case self.settlement_label: obj.grid(row=3, column=0)
-            case self.deaths_counter_label: obj.grid(row=3, column=1)
-            case self.factions_unknown_label: obj.grid(row=4, column=0, columnspan=2)
-            case self.intensity_unknown_label: obj.grid(row=5, column=0, columnspan=2)
-            case self.winner_unknown_label: obj.grid(row=6, column=0, columnspan=2)
-            case self.ally_winner_label: obj.grid(row=7, column=0)
-            case self.enemy_winner_label: obj.grid(row=7, column=1)
-            case self.ally_faction_label: obj.grid(row=8, column=0)
-            case self.enemy_faction_label: obj.grid(row=8, column=1)
-            case self.bonds_counter_label: obj.grid(row=9, column=0)
-            case self.kills_counter_label: obj.grid(row=9, column=1)
-            case self.choose_winner_button_left: obj.grid(row=10, column=0)
-            case self.choose_winner_button_right: obj.grid(row=10, column=1)
-            case self.close_button: obj.grid(row=11, column=0, columnspan=2)
-            case _: PluginContext.logger.error(f"Tried to map unknown object: {obj}")
+    def _render(self):
+        if self._state == _UIState.HIDDEN or self._conflict is None:
+            self._set_visible(self, False)
+            return
 
+        c = self._conflict
+        is_on_foot = c.conflict_type == "OnFoot"
+        has_factions = bool(c.ally_faction and c.enemy_faction)
 
-    def __close_button_callback(self):
-        if self.__close_button_timer:
-            self.__close_button_timer.stop()
-            self.__close_button_timer = None
-        self.__clear()
-        self.__hide()
+        # 1. Обновление текстов
+        if self._state == _UIState.ACTIVE:
+            status_text = _translate("IN CONFLICT")
+        elif self._state == _UIState.ENDED and not c.winner_faction:
+            status_text = _translate("Conflict left early")
+        else:
+            status_text = _translate("Conflict ended")
+        self._set_text(self._status_label, status_text)
 
+        location = (c.on_foot_body if is_on_foot else c.system) or ""
+        self._set_text(self._location_label, location)
+        self._set_text(self._intensity_label, INTENSITY_TRANSLATIONS[c.intensity or "_unknown"])
 
-    def __clear(self):
-        for child in self.winfo_children():
-            if not isinstance(child, tk.Toplevel):
-                child.grid_forget()
-        self.master.update()
+        if is_on_foot:
+            self._set_text(self._settlement_label, c.on_foot_settlement or "")
+            self._set_text(self._deaths_label, _translate("{n} deaths").format(n=c.on_foot_deaths or 0))
 
-    def __show(self):
-        self.grid(row=self.row, column=0, sticky="NWSE")
+        self._set_text(self._kills_label, _translate("{n} kills").format(n=c.kills))
+        self._set_text(self._bonds_label, _translate("{n}cr").format(n=f"{c.bonds:,}"))
 
-    def __hide(self):
-        self.grid_forget()
+        if has_factions:
+            self._set_text(self._ally_faction_label, c.ally_faction or "")
+            self._set_text(self._enemy_faction_label, c.enemy_faction or "")
+
+        # 2. Обновление видимости и состояний виджетов
+        self._set_visible(self._settlement_label, is_on_foot, row=1, column=0, sticky="W", padx=(0, 10))
+        self._set_visible(self._deaths_label, is_on_foot, row=1, column=1, sticky="E", padx=(10, 0))
+
+        self._set_visible(self._factions_unknown_label, not has_factions, row=0, column=0, sticky="W")
+        self._set_visible(self._intensity_unknown_label, c.intensity is None, row=1, column=0, sticky="W")
+        self._set_visible(
+            self._winner_unknown_label,
+            self._state == _UIState.CHOOSING_WINNER,
+            row=2, column=0, sticky="W",
+        )
+
+        self._set_visible(self.factions_frame, has_factions, row=4, column=0, sticky="NWSE")
+
+        show_winner = self._state == _UIState.ENDED and bool(c.winner_faction)
+        self._set_visible(
+            self._ally_winner_label,
+            show_winner and c.winner_faction == c.ally_faction,
+            row=0, column=0, sticky="NWSE",
+        )
+        self._set_visible(
+            self._enemy_winner_label,
+            show_winner and c.winner_faction == c.enemy_faction,
+            row=0, column=0, sticky="NWSE",
+        )
+
+        show_choose = self._state == _UIState.CHOOSING_WINNER
+        btn_state = "disabled" if self._winner_choice_pending else "normal"
+        self._ally_choose_btn.configure(state=btn_state)
+        self._enemy_choose_btn.configure(state=btn_state)
+        self._set_visible(self._ally_choose_btn, show_choose, row=2, column=0, sticky="NWSE")
+        self._set_visible(self._enemy_choose_btn, show_choose, row=2, column=0, sticky="NWSE")
+
+        self._set_visible(self.close_button, self._state == _UIState.ENDED, row=5, column=0, sticky="NWSE")
+        self._set_visible(self, True, row=self.row, column=0, sticky="NWSE")
+
+    def _stop_elapsed_timer(self):
+        if self._elapsed_timer:
+            self._elapsed_timer.stop()
+            self._elapsed_timer = None
+
+    def _stop_timers(self):
+        self._stop_elapsed_timer()
+        if self._close_timer:
+            self._close_timer.stop()
+            self._close_timer = None
+
+    @staticmethod
+    def _set_text(label: tk.Label, text: str):
+        if label.cget("text") != text:
+            label.configure(text=text)
+
+    @staticmethod
+    def _set_visible(widget: tk.Widget, visible: bool, **grid_opts):
+        is_mapped = bool(widget.winfo_manager())
+        if visible and not is_mapped:
+            widget.grid(**grid_opts)
+        elif not visible and is_mapped:
+            widget.grid_remove()
 
 
 class CZTracker(Module, BGSSubmodule):
@@ -394,7 +427,12 @@ class CZTracker(Module, BGSSubmodule):
         return _translate("Combat zone tracker")
 
     def __init__(self, ui_row: int):
-        self.__gui = ConflictInfoFrame(self.core.ui_frame, ui_row)
+        self.__gui = ConflictInfoFrame(
+            parent=self.core.ui_frame,
+            row=ui_row,
+            ally_callback=self.__ally_winner_button_callback,
+            enemy_callback=self.__enemy_winner_button_callback,
+        )
         self.conflict: Conflict | None = None
         self.gamemode: Literal['Open', 'Group', 'Solo'] = 'Open'  # если наверняка не знаем, будем предполагать небезопасный вариант
         self._on_foot_died: bool | None = None
@@ -426,7 +464,7 @@ class CZTracker(Module, BGSSubmodule):
             self._on_foot_died = True
             self.conflict.on_foot_deaths += 1  # pyright: ignore[reportOperatorIssue]
             PluginContext.logger.debug(f"Detected in-conflict death ({self.conflict.on_foot_deaths} total).")
-            self.__gui.conflict_updated(self.conflict)
+            self.__gui.update_conflict_data(self.conflict)
 
 
     def on_supercruise_drop(self, entry: dict):
@@ -445,7 +483,7 @@ class CZTracker(Module, BGSSubmodule):
             timestamp_started=datetime.fromisoformat(entry["timestamp"])
         )
         PluginContext.logger.debug(f"Entered space conflict: system: {self.conflict.system}, intensity {self.conflict.intensity}.")
-        self.__gui.conflict_started(self.conflict)
+        self.__gui.set_state_conflict_started(self.conflict)
 
 
     def on_settlement_approached(self, entry: dict):
@@ -477,7 +515,7 @@ class CZTracker(Module, BGSSubmodule):
         if self.conflict.timestamp_started is None:
             self.conflict.timestamp_started = datetime.fromisoformat(entry["timestamp"])
             PluginContext.logger.debug("Conflict started.")
-            self.__gui.conflict_started(self.conflict)
+            self.__gui.set_state_conflict_started(self.conflict)
 
 
     def on_kill(self, entry: dict):
@@ -500,7 +538,7 @@ class CZTracker(Module, BGSSubmodule):
             elif 39642 <= reward <= 87362:
                 self.conflict.intensity = "High"
             PluginContext.logger.debug(f"Intensity set to {self.conflict.intensity}.")
-        self.__gui.conflict_updated(self.conflict)
+        self.__gui.update_conflict_data(self.conflict)
 
 
     def on_book_dropship(self, entry: dict):
@@ -533,13 +571,13 @@ class CZTracker(Module, BGSSubmodule):
         if self.conflict is None:
             return
         if early:
-            self.__gui.conflict_ended(self.conflict)
+            self.__gui.set_state_conflict_ended(self.conflict)
             self.conflict = None
             return
         if self.conflict.timestamp_started is None:
             PluginContext.logger.error("timestamp_finished was None on conflict end!")
-            PluginContext.notifier.display(_translate("Conflict's results couldn't be processed due to an internal error."))
-            self.__gui.conflict_ended(self.conflict)
+            PluginContext.notifier.display(_translate("Conflict results couldn't be processed due to an internal error."))
+            self.__gui.set_state_conflict_ended(self.conflict)
             self.conflict = None
             return
 
@@ -551,7 +589,7 @@ class CZTracker(Module, BGSSubmodule):
         if self.conflict.kills < kills_needed:
             # недостаточно убийств - досрочный выход
             PluginContext.logger.debug(f"Not enough kills ({self.conflict.kills}/{kills_needed}). Assuming premature leaving.")
-            self.__gui.conflict_ended(self.conflict)
+            self.__gui.set_state_conflict_ended(self.conflict)
             self.conflict = None
             return
 
@@ -559,15 +597,11 @@ class CZTracker(Module, BGSSubmodule):
             PluginContext.logger.debug(
                 "Game mode is Open or unknown. Can't be sure the ally faction won. Asking the user for confirmation."
             )
-            self.__gui.conflict_ended_winner_unknown(
-                self.conflict,
-                self.__ally_winner_button_callback,
-                self.__enemy_winner_button_callback
-            )
+            self.__gui.set_state_winner_unknown(self.conflict)
         else:
             PluginContext.logger.debug(f"Game mode is {self.gamemode}, assuming that the ally faction won.")
             self.conflict.winner_faction = self.conflict.ally_faction
-            self.__gui.conflict_ended(self.conflict)
+            self.__gui.set_state_conflict_ended(self.conflict)
             self._send_conflict_info(self.conflict)
         self.conflict = None
 
@@ -603,12 +637,12 @@ class CZTracker(Module, BGSSubmodule):
     def __ally_winner_button_callback(self, conflict: Conflict):
         PluginContext.logger.debug("User stated that the ally faction won.")
         conflict.winner_faction = conflict.ally_faction
-        self.__gui.conflict_ended(conflict)
+        self.__gui.set_state_conflict_ended(conflict)
         self._send_conflict_info(conflict)
 
 
     def __enemy_winner_button_callback(self, conflict: Conflict):
         PluginContext.logger.debug("User stated that the enemy faction won.")
         conflict.winner_faction = conflict.enemy_faction
-        self.__gui.conflict_ended(conflict)
+        self.__gui.set_state_conflict_ended(conflict)
         self._send_conflict_info(conflict)
