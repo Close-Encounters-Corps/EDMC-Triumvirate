@@ -219,14 +219,30 @@ class UpdateCycle(threading.Thread):
 
     def run(self):
         if self._check_now:
-            self._updater_fn()
+            self._callback_safe()
         timer = self.UPDATE_CYCLE
         while not (self._stop.is_set() or edmc_config.shutting_down):
             if timer <= 0:
-                self._updater_fn()
+                self._callback_safe()
                 timer = self.UPDATE_CYCLE
             timer -= self.STEP
             sleep(self.STEP)
+
+    def _callback_safe(self):
+        # Костыль, но без него никак. Если коротко: таски, запланированные с `.after` и `.after_idle`,
+        # могут быть запущены *до* входа в mainloop, если EDMC или другой плагин вызовут `update`/`update_idletasks`
+        # во время инициализации UI, что приведёт к RuntimeError уже у нас, если проверка обновлений завершится раньше,
+        # чем будет запущен mainloop, и обновлятор попытается поместить таску на создание UI версии в главный поток.
+        while True:
+            if self._stop.is_set() or edmc_config.shutting_down:
+                return
+            try:
+                context.plugin_frame.winfo_exists()
+            except (RuntimeError, tk.TclError):
+                sleep(0.5)
+            else:
+                self._updater_fn()
+                return
 
 
 class Updater:
