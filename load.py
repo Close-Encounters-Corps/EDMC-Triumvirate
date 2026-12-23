@@ -1,7 +1,7 @@
 """
 ПРЕДУПРЕЖДЕНИЕ ПОТОМКАМ И БУДУЩЕМУ СЕБЕ
 Текущий механизм автообновлений плагина подразумевает, что импорты из других файлов плагина здесь НЕ РАЗРЕШЕНЫ!
-Вся логика инициализации плагина, которая раньше была в load.py, должна быть перенесена в core/plugin_init.py.
+Вся логика инициализации плагина, которая раньше была в load.py, должна быть перенесена в Triumvirate/plugin_init.py.
 """
 
 import functools
@@ -23,6 +23,7 @@ from semantic_version import Version
 from time import sleep
 from tkinter import ttk
 
+# EDMC imports
 import myNotebook as nb  # pyright: ignore[reportMissingImports]
 from config import appname, appversion  # pyright: ignore[reportMissingImports]
 from config import config as edmc_config  # pyright: ignore[reportMissingImports]
