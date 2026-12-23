@@ -11,7 +11,7 @@ from Triumvirate.core.settings import poi_categories as CATEGORIES
 from Triumvirate.core.shortcuts import _translate, debug
 from Triumvirate.lib.ui_utils import Table
 
-from ._dataitem import _DataItem
+from ..misc import _DataItem
 
 
 categories_localized = {

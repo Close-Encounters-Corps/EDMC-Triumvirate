@@ -8,7 +8,7 @@ from Triumvirate.core.plugin_config import plugin_config
 from Triumvirate.core.shortcuts import debug
 from Triumvirate.lib.module import Module
 
-from ._dataitem import _DataItem
+from ..misc import _DataItem
 from .view import CodexUIView, SettingsFrame
 
 
