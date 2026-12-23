@@ -13,20 +13,20 @@
         "Medium intensity": "Medium intensity",
         "Low intensity": "Low intensity",
         "??? intensity": "??? intensity",
-        "Winner": "Winner",
-        "Choose": "Choose",
         "<FACTIONS_UNKNOWN_LABEL_TEXT>": "The factions participating in this conflict are yet unknown. This should be resolved after your first kill.",
         "<INTENSITY_UNKNOWN_LABEL_TEXT>": "The intensity of this conflict is yet unknown. This should be resolved after your first kill.",
         "<WINNER_UNKNOWN_LABEL_TEXT>": "The plugin failed to determine the winner of this conflict; perhaps you are in Open?",
+        "WINNER": "WINNER",
+        "Choose": "Choose",
+        "Close ({val})": "Close ({val})",
         "IN CONFLICT": "IN CONFLICT",
-        "{n} deaths": "{n} deaths",
-        "{n}cr": "{n}cr",
-        "{n} kills": "{n} kills",
         "Conflict left early": "Conflict left early",
         "Conflict ended": "Conflict ended",
-        "Close ({val})": "Close ({val})",
-        "Combat zones tracker": "Combat zones tracker",
-        "Conflict's results couldn't be processed due to an internal error.": "Conflict's results couldn't be processed due to an internal error."
+        "{n} deaths": "{n} deaths",
+        "{n} kills": "{n} kills",
+        "{n}cr": "{n}cr",
+        "Combat zone tracker": "Combat zone tracker",
+        "Conflict results couldn't be processed due to an internal error.": "Conflict results couldn't be processed due to an internal error."
     },
     "Triumvirate/modules/bgs/submodules/exp_data_tracker.py": {
         "Exploration data tracker": "Exploration data tracker"
@@ -128,9 +128,6 @@
     },
     "Triumvirate/modules/squadron.py": {
         "Squadron tracker": "Squadron tracker"
-    },
-    "Triumvirate/plugin_init.py": {
-        "<SETTINGS_SUPPORT_MESSAGE>": "If you encounter any issues with the plugin, contact us via email at help@cec.org."
     },
     "load.py": {
         "Error: couldn't check for updates.": "Error: couldn't check for updates.",

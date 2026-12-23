@@ -13,20 +13,20 @@
         "Medium intensity": "Средняя интенсивность",
         "Low intensity": "Низкая интенсивность",
         "??? intensity": "??? интенсивность",
-        "Winner": "Победитель",
-        "Choose": "Выбрать",
         "<FACTIONS_UNKNOWN_LABEL_TEXT>": "Фракции, участвующие в этом конфликте, пока не определены. Это сообщение должно исчезнуть после вашего первого убийства.",
         "<INTENSITY_UNKNOWN_LABEL_TEXT>": "Интенсивность этого конфликта пока не определена. Это сообщение должно исчезнуть после вашего первого убийства.",
         "<WINNER_UNKNOWN_LABEL_TEXT>": "Плагин не смог определить фракцию-победителя этого конфликта; возможно, вы в Открытом режиме?",
+        "WINNER": "ПОБЕДИТЕЛЬ",
+        "Choose": "Выбрать",
+        "Close ({val})": "Закрыть ({val})",
         "IN CONFLICT": "КОНФЛИКТ В ПРОЦЕССЕ",
-        "{n} deaths": "Смертей: {n}",
-        "{n}cr": "{n} кр.",
-        "{n} kills": "Убийств: {n}",
         "Conflict left early": "Конфликт покинут досрочно",
         "Conflict ended": "Конфликт завершён",
-        "Close ({val})": "Закрыть ({val})",
-        "Combat zones tracker": "Трекер зон конфликта",
-        "Conflict's results couldn't be processed due to an internal error.": "Не удалось определить результаты конфликта из-за внутренней ошибки."
+        "{n} deaths": "Смертей: {n}",
+        "{n} kills": "Убийств: {n}",
+        "{n}cr": "{n} кр.",
+        "Combat zone tracker": "Трекер зон конфликта",
+        "Conflict results couldn't be processed due to an internal error.": "Не удалось определить результаты конфликта из-за внутренней ошибки."
     },
     "Triumvirate/modules/bgs/submodules/exp_data_tracker.py": {
         "Exploration data tracker": "Трекер продажи исследовательских данных"
@@ -128,9 +128,6 @@
     },
     "Triumvirate/modules/squadron.py": {
         "Squadron tracker": "Трекер эскадрильи"
-    },
-    "Triumvirate/plugin_init.py": {
-        "<SETTINGS_SUPPORT_MESSAGE>": "Если у вас возникнут проблемы с плагином, свяжитесь с нами по электронной почте help@cec.org."
     },
     "load.py": {
         "Error: couldn't check for updates.": "Ошибка: не удалось получить список обновлений.",
