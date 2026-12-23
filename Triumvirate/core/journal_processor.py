@@ -138,7 +138,7 @@ class JournalProcessor(Thread):
                 self.route_entry(entry)
                 return
 
-            elif (event in ('Shutdown', 'Died', 'SelfDestruct')
+            elif (event in ('Shutdown', 'Died', 'SelfDestruct', 'NewCommander')
                     or event == "Music" and data["MusicTrack"] == "MainMenu"):
                 text = "game" if event == 'Shutdown' else "session"
                 PluginContext.logger.debug(f"Detected exit from the {text} ({event} event).")
