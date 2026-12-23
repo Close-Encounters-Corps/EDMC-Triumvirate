@@ -111,7 +111,7 @@ class MissionTracker(Module, BGSSubmodule):
         else:
             PluginContext.logger.warning(f"Mission {mission_id} not found in the database.")
             if GameState.cmdr is None:
-                PluginContext.logger.error(f"Can't process failed mission {mission_id} - missing cmdr info")
+                PluginContext.logger.error(f"Can't process completed mission {mission_id} - missing cmdr info")
                 return
             mission_obj = Mission(
                 mission_id=mission_id,
@@ -127,8 +127,11 @@ class MissionTracker(Module, BGSSubmodule):
             PluginContext.logger.debug(f"Mission {mission_id} doesn't have any faction effects.")
             return
         for faction_data in effects:
-            faction = faction_data["Faction"]
+            faction = faction_data.get("Faction")
             inf_data: list[dict] = faction_data.get("Influence", [])
+            if not faction:
+                PluginContext.logger.warning(f"Empty affected faction name, raw influence changes: {inf_data}")
+                continue
             if not inf_data:
                 PluginContext.logger.warning(f"No influence data for faction {faction}.")
                 continue
