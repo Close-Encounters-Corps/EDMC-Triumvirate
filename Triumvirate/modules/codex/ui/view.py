@@ -7,11 +7,10 @@ import myNotebook as nb  # type: ignore
 from theme import theme  # type: ignore
 
 from Triumvirate.core.context import PluginContext
-from Triumvirate.core.settings import poi_categories as CATEGORIES
 from Triumvirate.core.shortcuts import _translate, debug
 from Triumvirate.lib.ui_utils import Table
 
-from ..misc import _DataItem
+from ..misc import CATEGORIES, _DataItem
 
 
 categories_localized = {
@@ -200,7 +199,7 @@ class CodexUIView(tk.Frame):
 
     @active_category.setter
     def active_category(self, value: str | None):
-        assert value in CATEGORIES or value is None     # TODO: удалить после тестов?
+        assert value in CATEGORIES or value is None  # TODO: удалить после тестов?
         self.__active_ctg = value
         self.after(0, self.__update_buttons)
         self.after(0, self.__update_content)

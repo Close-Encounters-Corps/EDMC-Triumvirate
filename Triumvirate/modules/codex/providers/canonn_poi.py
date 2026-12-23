@@ -1,14 +1,16 @@
 import requests
 
+from Triumvirate.core.consts import CANONN_CLOUD_URL_US_CENTRAL
 from Triumvirate.core.context import GameState, PluginContext
-from Triumvirate.core.settings import canonn_cloud_url_us_central, poi_categories
 from Triumvirate.core.shortcuts import _translate, debug, error, warning
 from Triumvirate.lib.journal import JournalEntry
 from Triumvirate.lib.module import Module
 
+from ..misc import CATEGORIES
+
 
 class CanonnPOI(Module):
-    URL = f"{canonn_cloud_url_us_central}/query/getSystemPoi"
+    URL = f"{CANONN_CLOUD_URL_US_CENTRAL}/query/getSystemPoi"
 
     @property
     def localized_name(self) -> str:
@@ -63,7 +65,7 @@ class CanonnPOI(Module):
             if poi.get("english_name") is None:
                 warning(f"Canonn POI entry contains null name: {poi}")
                 continue
-            if (category := poi.get("hud_category")) is not None and category not in poi_categories:
+            if (category := poi.get("hud_category")) is not None and category not in CATEGORIES:
                 warning(f"Unexpected POI category in Canonn data: {poi}")
                 continue
             if poi.get("scanned", False) in ('false', False):  # без понятия, почему оно (иногда?) даётся строкой

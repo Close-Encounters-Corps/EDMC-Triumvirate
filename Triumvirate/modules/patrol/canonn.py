@@ -2,18 +2,20 @@ import csv
 import requests
 from contextlib import closing
 
-from Triumvirate.core.settings import canonn_patrols_url
 from Triumvirate.core.shortcuts import debug, error
 from Triumvirate.lib.spreadsheet import Spreadsheet
 
 from .patrol import build_patrol
 
 
+CANONN_PATROLS_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vSMFJL2u0TbLMAQQ5zYixzgjjsNtGunZ9-PPZFheB4xzrjwR0JPPMcdMwqLm8ioVMp3MP4-k-JsIVzO/pub?gid=282559555&single=true&output=csv"  # noqa: E501
+
+
 class CanonnPatrols(list):
     @classmethod
     def new(cls):
         output = cls()
-        spreadsheet = Spreadsheet(canonn_patrols_url)
+        spreadsheet = Spreadsheet(CANONN_PATROLS_URL)
         for row in spreadsheet:
             id_, enabled, description, type_, link = row
             if enabled == "Y":

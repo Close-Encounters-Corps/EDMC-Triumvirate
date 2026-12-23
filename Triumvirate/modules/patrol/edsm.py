@@ -1,9 +1,11 @@
 import requests
 
 from Triumvirate.core.context import PluginContext
-from Triumvirate.core.settings import edsm_poi_url
 
 from .patrol import build_patrol
+
+
+EDSM_POI_URL = "https://www.edsm.net/en/galactic-mapping/json"
 
 
 types = {
@@ -55,7 +57,7 @@ validtypes = [
 def get_edsm_patrol() -> list:
     patrol = PluginContext.patrol_module
 
-    r = requests.get(edsm_poi_url, timeout=5)
+    r = requests.get(EDSM_POI_URL, timeout=5)
     r.encoding = "utf-8"
     entries = r.json()
 

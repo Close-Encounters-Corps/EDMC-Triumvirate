@@ -26,7 +26,6 @@ from config import config as edmc_config  # type: ignore
 from l10n import Locale  # type: ignore
 from ttkHyperlinkLabel import HyperlinkLabel  # type: ignore
 
-from Triumvirate.core import settings
 from Triumvirate.core.context import GameState, PluginContext
 from Triumvirate.core.plugin_config import plugin_config
 from Triumvirate.core.shortcuts import _translate
@@ -38,7 +37,7 @@ from .bgs import BGSTasksOverride, new_bgs_patrol
 from .canonn import CanonnPatrols
 from .edsm import get_edsm_patrol
 from .exclusions import PatrolExclusions
-from .patrol import build_patrol
+from .patrol import SHIPS, build_patrol
 
 
 CYCLE = 60 * 1000 * 60  # 60 minutes
@@ -54,7 +53,7 @@ def debug(msg):
 def get_ship_type(key):
     key = key.lower()
     debug(f"Looking for ship '{key}'")
-    name = settings.ships.get(key)
+    name = SHIPS.get(key)
     return name if name else key
 
 

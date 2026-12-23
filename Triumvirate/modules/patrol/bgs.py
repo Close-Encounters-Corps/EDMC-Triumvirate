@@ -5,7 +5,6 @@ from datetime import datetime
 
 from l10n import Locale  # type: ignore
 
-from Triumvirate.core import settings
 from Triumvirate.core.context import PluginContext
 from Triumvirate.core.shortcuts import debug
 from Triumvirate.lib.spreadsheet import Spreadsheet
@@ -13,6 +12,7 @@ from Triumvirate.modules.patrol.patrol import build_patrol
 
 
 EXCLUDE = {"Basta", "Hide", "Cancel"}
+BGS_TASKS_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vQQZFJ4O0nb3L1WJk5oMEPJrr1w5quBSnPRwSbz66XCYx0Lq6aAexm9s1t8N8iRxpdbUOtrhKqQMayY/pub?gid=0&single=true&output=csv"  # noqa: E501
 
 
 class BGSTasksOverride:
@@ -26,8 +26,7 @@ class BGSTasksOverride:
 
     @classmethod
     def new(cls, SQID):
-        url = settings.bgs_tasks_url
-        spreadsheet = Spreadsheet(url)
+        spreadsheet = Spreadsheet(BGS_TASKS_URL)
         patrols, systems_override = [], []
         for row in spreadsheet:
             squadron, system, x, y, z, TINF, TFAC, Description = row

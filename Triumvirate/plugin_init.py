@@ -62,8 +62,8 @@ def initialize(
     # 3) Создание модулей
     from Triumvirate.modules.bgs import BGS
     from Triumvirate.modules.canonn_api import CanonnRealtimeAPI
+    from Triumvirate.modules.codex import CodexUI
     from Triumvirate.modules.codex.providers.canonn_poi import CanonnPOI
-    from Triumvirate.modules.codex.ui import CodexUI
     from Triumvirate.modules.colonisation import DeliveryTracker
     from Triumvirate.modules.fc_tracker import FC_Tracker
     from Triumvirate.modules.patrol import PatrolModule

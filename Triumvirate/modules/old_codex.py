@@ -7,11 +7,13 @@ from urllib.parse import quote_plus, unquote
 
 import myNotebook as nb  # type: ignore
 
+from Triumvirate.core.consts import CANONN_CLOUD_URL_US_CENTRAL
 from Triumvirate.core.context import GameState, PluginContext
 from Triumvirate.core.plugin_config import plugin_config
-from Triumvirate.core.settings import canonn_cloud_url_us_central, edsm_url
 from Triumvirate.core.shortcuts import _translate, debug, error
 
+
+EDSM_URL = "https://www.edsm.net"
 
 nvl = lambda a, b: a or b
 
@@ -149,7 +151,7 @@ class CodexTypes(Frame):
                 "cmdr":    cmdr,
                 "odyssey": odyssey
             }
-            url = f"{canonn_cloud_url_us_central}/query/getSystemPoi"
+            url = f"{CANONN_CLOUD_URL_US_CENTRAL}/query/getSystemPoi"
             debug(params)
             r = requests.get(url, params=params)
 
@@ -173,7 +175,7 @@ class CodexTypes(Frame):
             params = {
                 "systemName": system_name,
             }
-            edsm = f"{edsm_url}/api-system-v1/bodies"
+            edsm = f"{EDSM_URL}/api-system-v1/bodies"
             debug(edsm)
             r = requests.get(edsm, params=params)
             if r.status_code == requests.codes.ok:

@@ -1,5 +1,21 @@
 # Объекты, вынесенные в отдельный файл для избежания рекурсивных импортов
 
+CATEGORIES = {
+    "Anomaly",
+    "Biology",
+    "Cloud",
+    "Geology",
+    "Guardian",
+    "Human",
+    "Other",
+    "Planets",
+    "Ring",
+    "Thargoid",
+    "Tourist",
+    "None"
+}
+
+
 class _DataItem:
     def __init__(self, module_qualname: str, category: str, location: str, text: str):
         self.m_qualname = module_qualname

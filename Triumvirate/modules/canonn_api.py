@@ -2,8 +2,8 @@ import json
 import requests
 from datetime import datetime, timedelta
 
+from Triumvirate.core.consts import CANONN_CLOUD_URL_EUROPE_WEST, CANONN_CLOUD_URL_US_CENTRAL
 from Triumvirate.core.context import GameState, PluginContext
-from Triumvirate.core.settings import canonn_cloud_url_europe_west, canonn_cloud_url_us_central
 from Triumvirate.core.shortcuts import _translate, debug, error, info, warning
 from Triumvirate.lib.journal import JournalEntry
 from Triumvirate.lib.module import Module
@@ -122,7 +122,7 @@ class HDDetector:
         else:
             x, y, z = current_coords
             dx, dy, dz = dest_coords
-            url = f"{canonn_cloud_url_europe_west}/postHDDetected"
+            url = f"{CANONN_CLOUD_URL_EUROPE_WEST}/postHDDetected"
             params = {
                 "cmdr": GameState.cmdr,
                 "system": GameState.system,
@@ -161,7 +161,7 @@ class HDDetector:
 
             debug(f"Last encounter: timestamp {timestamp!r}, system {system!r}.")
 
-            url = f"{canonn_cloud_url_europe_west}/postHD"
+            url = f"{CANONN_CLOUD_URL_EUROPE_WEST}/postHD"
             params = {
                 "cmdr": journalEntry.cmdr,
                 "system": system,
@@ -262,7 +262,7 @@ class CanonnRealtimeAPI(Module):
             return
         # если все пары ключей-значений совпадают, каноны в этом заинтересованы
         debug(f"Sending {entry['event']!r} event to Canonn.")
-        url = f"{canonn_cloud_url_us_central}/postEvent"
+        url = f"{CANONN_CLOUD_URL_US_CENTRAL}/postEvent"
         gamestate = self._get_gamestate(journal_entry)
         params = {
             "gameState": gamestate,
@@ -276,7 +276,7 @@ class CanonnRealtimeAPI(Module):
         if len(self.signals_batch) == 0:
             return
         debug(f"Dumping the batch, len={len(self.signals_batch)}, reason: {reason}.")
-        url = f"{canonn_cloud_url_us_central}/postEvent"
+        url = f"{CANONN_CLOUD_URL_US_CENTRAL}/postEvent"
         gamestate = self._get_gamestate(self.signals_batch[0])
         if gamestate is None:
             warning("Dropping the batch due to incomplete gamestate.")
