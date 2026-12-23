@@ -1,9 +1,9 @@
 import tkinter as tk
 from abc import ABC, ABCMeta, abstractmethod
 
-from Triumvirate.lib.journal import JournalEntry
-
 import myNotebook as nb  # pyright: ignore[reportMissingImports]
+
+from Triumvirate.lib.journal import JournalEntry
 
 
 class ModuleMeta(ABCMeta):

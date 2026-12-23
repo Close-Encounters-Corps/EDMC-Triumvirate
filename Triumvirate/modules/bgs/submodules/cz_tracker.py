@@ -4,7 +4,7 @@ import tkinter as tk
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime
-from enum import auto, Enum
+from enum import Enum, auto
 from tkinter import ttk
 from typing import Any, Literal
 

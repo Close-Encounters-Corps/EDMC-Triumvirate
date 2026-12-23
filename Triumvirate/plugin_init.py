@@ -2,9 +2,9 @@ import logging
 import queue
 import tkinter as tk
 from pathlib import Path
-from typing import TYPE_CHECKING
 from semantic_version import Version
 from tkinter import ttk
+from typing import TYPE_CHECKING
 
 import myNotebook as nb  # type: ignore
 from config import config as edmc_config  # type: ignore

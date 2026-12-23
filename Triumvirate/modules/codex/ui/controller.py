@@ -1,5 +1,7 @@
 import tkinter as tk
 
+import myNotebook as nb  # pyright: ignore[reportMissingImports]
+
 from Triumvirate.core.settings import poi_categories as CATEGORIES
 from Triumvirate.core.shortcuts import _translate
 from Triumvirate.lib.journal import JournalEntry
@@ -7,8 +9,6 @@ from Triumvirate.lib.module import Module
 
 from .model import CodexUIModel
 from .view import CodexUIView
-
-import myNotebook as nb  # pyright: ignore[reportMissingImports]
 
 
 class CodexUIController(Module):
