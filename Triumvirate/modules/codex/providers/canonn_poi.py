@@ -1,6 +1,6 @@
 import requests
 
-from Triumvirate.core.consts import CANONN_CLOUD_URL_US_CENTRAL
+from Triumvirate.consts import CANONN_CLOUD_URL_US_CENTRAL
 from Triumvirate.core.context import GameState, PluginContext
 from Triumvirate.core.shortcuts import _translate, debug, error, warning
 from Triumvirate.lib.journal import JournalEntry

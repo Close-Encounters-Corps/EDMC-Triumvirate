@@ -7,7 +7,7 @@ from urllib.parse import quote_plus, unquote
 
 import myNotebook as nb  # type: ignore
 
-from Triumvirate.core.consts import CANONN_CLOUD_URL_US_CENTRAL
+from Triumvirate.consts import CANONN_CLOUD_URL_US_CENTRAL
 from Triumvirate.core.context import GameState, PluginContext
 from Triumvirate.core.plugin_config import plugin_config
 from Triumvirate.core.shortcuts import _translate, debug, error

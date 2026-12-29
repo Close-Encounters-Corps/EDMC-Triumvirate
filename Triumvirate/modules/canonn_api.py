@@ -2,7 +2,7 @@ import json
 import requests
 from datetime import datetime, timedelta
 
-from Triumvirate.core.consts import CANONN_CLOUD_URL_EUROPE_WEST, CANONN_CLOUD_URL_US_CENTRAL
+from Triumvirate.consts import CANONN_CLOUD_URL_EUROPE_WEST, CANONN_CLOUD_URL_US_CENTRAL
 from Triumvirate.core.context import GameState, PluginContext
 from Triumvirate.core.shortcuts import _translate, debug, error, info, warning
 from Triumvirate.lib.journal import JournalEntry
