@@ -62,7 +62,8 @@ class BasicContext:
     plugin_name: str = "Triumvirate"
     edmc_version: Version = appversion() if callable(appversion) else Version(appversion)  # pyright: ignore[reportAssignmentType]
     event_queue: Queue[dict] = Queue()
-    _shutdown: bool = False
+    _shutdown: bool = False  # выставляется после первого вызова `plugin_stop`
+    _corrupted: bool = False  # выставляется при ошибке загрузки версии, чтобы не допустить бесконечного наращивания очереди ивентов
 
     # инициализируется в plugin_start3
     plugin_dir: Path = None  # pyright: ignore[reportAssignmentType]
@@ -443,6 +444,8 @@ class Updater:
             if not Path(context.plugin_dir, context.plugin_name, "plugin_init.py").exists():
                 logger.error("`plugin_init` module not found. Aborting.")
                 context.status_label.set_text(_translate("Error: plugin files are corrupted. Unable to start the plugin."))
+                context._corrupted = True
+                context.event_queue.shutdown(immediate=True)
                 return
 
             import Triumvirate.plugin_init as plugin_init
@@ -706,7 +709,7 @@ def journal_entry(
     """
     EDMC вызывает эту функцию при появлении новой записи в логах игры.
     """
-    if context._shutdown:
+    if context._shutdown or context._corrupted:
         return
     context.event_queue.put({"type": "journal_entry", "data": (cmdr, is_beta, system, station, entry, state)})
 
@@ -715,7 +718,7 @@ def dashboard_entry(cmdr: str | None, is_beta: bool, entry: dict):
     """
     EDMC вызывает эту функцию при обновлении игрой status.json.
     """
-    if context._shutdown:
+    if context._shutdown or context._corrupted:
         return
     context.event_queue.put({"type": "dashboard_entry", "data": (cmdr, is_beta, entry)})
 
@@ -724,6 +727,6 @@ def cmdr_data(data: dict, is_beta: bool):
     """
     EDMC вызывает эту функцию при получении данных о командире с серверов Frontier.
     """
-    if context._shutdown:
+    if context._shutdown or context._corrupted:
         return
     context.event_queue.put({"type": "cmdr_data", "data": (data, is_beta)})
